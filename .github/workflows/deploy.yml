@@ -1,0 +1,69 @@
+name: Deploy
+
+# Lancement manuel uniquement : création ou destruction du cluster.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "apply ou destroy"
+        type: choice
+        options: [apply, destroy]
+        default: apply
+
+concurrency:
+  group: terraform-infra
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    name: terraform ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      TF_VAR_admin_principal_arn: ${{ vars.ADMIN_PRINCIPAL_ARN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: eu-west-3
+          role-duration-seconds: 3600
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: terraform apply
+        if: inputs.action == 'apply'
+        run: terraform apply -input=false -auto-approve -lock-timeout=120s
+
+      - name: Test du cluster
+        if: inputs.action == 'apply'
+        run: |
+          $(terraform output -raw kubeconfig_command)
+          kubectl wait --for=condition=Ready nodes --all --timeout=300s
+          kubectl get nodes -o wide
+          kubectl apply -f ../k8s/smoke-test.yaml
+          kubectl -n smoke rollout status deploy/web --timeout=180s
+          kubectl -n smoke run curl --rm -i --restart=Never --image=curlimages/curl:8.10.1 \
+            --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":100,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"curl","image":"curlimages/curl:8.10.1","args":["-sf","http://web.smoke.svc"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' \
+            > /dev/null
+          {
+            echo '### Cluster opérationnel'
+            echo '```'
+            kubectl get nodes
+            kubectl -n smoke get pods
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform destroy
+        if: inputs.action == 'destroy'
+        run: terraform destroy -input=false -auto-approve -lock-timeout=120s

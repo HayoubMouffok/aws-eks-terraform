@@ -1,0 +1,6 @@
+# Choix assumés pour un lab à coût réduit (voir README, section "Choix et limites")
+# API EKS joignable depuis Internet (authentification IAM obligatoire)
+AVD-AWS-0040
+AVD-AWS-0041
+# Sous-réseaux publics avec IP publique (pas de NAT Gateway pour économiser ~35 $/mois)
+AVD-AWS-0164

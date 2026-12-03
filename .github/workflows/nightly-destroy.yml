@@ -1,0 +1,40 @@
+name: Nightly destroy
+
+# Garde-fou financier : détruit le cluster chaque soir s'il a été oublié.
+on:
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-infra
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  destroy:
+    if: vars.AWS_APPLY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: eu-west-3
+      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+      - name: Destroy si des ressources existent
+        run: |
+          if [ -n "$(terraform state list 2>/dev/null)" ]; then
+            terraform destroy -input=false -auto-approve -lock-timeout=120s
+          else
+            echo "Rien à détruire."
+          fi
