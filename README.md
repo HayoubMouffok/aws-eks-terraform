@@ -11,7 +11,7 @@ GitHub Actions ──OIDC──> rôle IAM (plan : lecture seule / apply : envir
       ├─ Deploy (manuel) : apply ──> test du cluster (nœuds Ready + appli de test) ── ou destroy
       └─ Nightly : destroy automatique à 22h si le cluster a été oublié
 
-Terraform ──> S3 (state versionné, chiffré, verrou natif S3)
+Terraform ──> S3 (state versionné, chiffré KMS, verrou natif S3)
           ──> VPC 2 AZ (sous-réseaux publics + privés)
           ──> EKS (access entries IAM, journaux d'audit, add-ons gérés)
                └─ node group managé Spot (t3.medium / t3a.medium), IMDSv2 obligatoire
@@ -28,7 +28,7 @@ Terraform ──> S3 (state versionné, chiffré, verrou natif S3)
 
 - **Pas de clé d'accès** : GitHub obtient des identifiants temporaires via OIDC.
 - **Moindre privilège par étape** : le rôle `plan` est en lecture seule ; le rôle `apply` n'est utilisable que par les jobs de l'environnement GitHub `aws` (protégeable par une validation manuelle), sessions d'une heure.
-- **State protégé** : S3 versionné, chiffré, accès public bloqué, HTTPS obligatoire.
+- **State protégé** : S3 versionné, chiffré par une clé KMS dédiée (rotation automatique), accès public bloqué, HTTPS obligatoire.
 - **Cluster** : authentification par access entries IAM (`authentication_mode = API`), journaux `audit` et `authenticator`, IMDSv2 obligatoire sur les nœuds (un pod ne peut pas récupérer les identifiants de l'instance).
 - **Code** : chaque modification passe par `terraform validate`, `tflint` et un scan **Trivy** (échec sur HIGH/CRITICAL).
 
@@ -38,6 +38,7 @@ Terraform ──> S3 (state versionné, chiffré, verrou natif S3)
 |---|---|
 | Plan de contrôle EKS | 0,10 $/h |
 | 2 nœuds Spot t3.medium | ~0,03 $/h |
+| Clé KMS du state | 1 $/mois |
 | S3, logs (3 jours) | quelques centimes |
 
 Une session de test d'une heure coûte environ **0,15 $**. Garde-fous : budget avec alertes e-mail et destruction automatique chaque soir.
