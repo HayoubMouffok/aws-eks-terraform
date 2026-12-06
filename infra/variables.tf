@@ -1,7 +1,7 @@
 variable "region" {
   description = "Région AWS"
   type        = string
-  default     = "eu-west-3"
+  default     = "eu-north-1"
 }
 
 variable "name" {
@@ -25,7 +25,7 @@ variable "kubernetes_version" {
 variable "node_instance_types" {
   description = "Types d'instances des nœuds (Spot : plusieurs types pour la disponibilité)"
   type        = list(string)
-  default     = ["t3.medium", "t3a.medium"]
+  default     = ["t3.medium", "m5.large"]
 }
 
 variable "node_desired_size" {

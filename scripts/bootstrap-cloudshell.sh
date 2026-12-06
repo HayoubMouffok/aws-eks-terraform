@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# À lancer dans AWS CloudShell (région eu-west-3) :
+# À lancer dans AWS CloudShell (région eu-north-1) :
 #   git clone https://github.com/HayoubMouffok/aws-eks-terraform.git
 #   cd aws-eks-terraform && bash scripts/bootstrap-cloudshell.sh ton.email@exemple.com
 set -euo pipefail

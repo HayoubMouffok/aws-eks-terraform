@@ -12,7 +12,7 @@ terraform {
   # use_lockfile : verrou natif S3 (Terraform >= 1.10), plus besoin de DynamoDB.
   backend "s3" {
     key          = "eks/terraform.tfstate"
-    region       = "eu-west-3"
+    region       = "eu-north-1"
     encrypt      = true
     use_lockfile = true
   }

@@ -45,7 +45,7 @@ Une session de test d'une heure coûte environ **0,15 $**. Garde-fous : budget a
 
 ## Utilisation
 
-1. **Bootstrap** (une fois, dans AWS CloudShell, région Paris) :
+1. **Bootstrap** (une fois, dans AWS CloudShell, région Stockholm, eu-north-1) :
    ```bash
    git clone https://github.com/HayoubMouffok/aws-eks-terraform.git
    cd aws-eks-terraform && bash scripts/bootstrap-cloudshell.sh mon.email@exemple.com
