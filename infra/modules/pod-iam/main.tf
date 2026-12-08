@@ -2,6 +2,7 @@
 # le pod obtient des identifiants temporaires, limités à ce dont il a besoin, sans clé stockée.
 
 terraform {
+  required_version = ">= 1.10"
   required_providers {
     aws = { source = "hashicorp/aws", version = "~> 6.0" }
   }
