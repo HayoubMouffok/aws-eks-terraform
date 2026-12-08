@@ -1,5 +1,9 @@
 # Tests sans compte AWS : fournisseur simulé, on vérifie les politiques générées.
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/eks/test" }
+  }
+}
 
 variables {
   cluster_name         = "eks-lab"

@@ -44,7 +44,14 @@ spec:
               fi
               if aws iam list-users >/dev/null 2>&1; then echo "ÉCHEC : accès IAM"; exit 1; fi
               echo "OK : moindre privilège respecté"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+      volumes:
+        - name: tmp
+          emptyDir: {}
