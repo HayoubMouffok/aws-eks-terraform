@@ -39,3 +39,9 @@ variable "admin_principal_arn" {
   type        = string
   default     = ""
 }
+
+variable "utiliser_boundary" {
+  description = "Imposer la permissions boundary « limites-charges-eks » (créée par bootstrap/) à tous les rôles"
+  type        = bool
+  default     = true
+}

@@ -2,8 +2,12 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
+data "aws_caller_identity" "current" {}
+
 locals {
   azs = slice(data.aws_availability_zones.available.names, 0, 2)
+  # Plafond de droits de tous les rôles créés ici (cluster, nœuds, pods) : voir bootstrap/garde-fous-iam.tf
+  boundary = var.utiliser_boundary ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/limites-charges-eks" : null
 }
 
 # --- Réseau ---
@@ -48,6 +52,10 @@ module "eks" {
 
   endpoint_public_access = true
 
+  # Identités des pods via EKS Pod Identity (pas d'IRSA, donc pas de fournisseur OIDC à créer).
+  enable_irsa                   = false
+  iam_role_permissions_boundary = local.boundary
+
   # Le rôle qui crée le cluster (la CI) en est administrateur ; accès via les "access entries" EKS.
   enable_cluster_creator_admin_permissions = true
   authentication_mode                      = "API"
@@ -83,6 +91,8 @@ module "eks" {
       capacity_type  = "SPOT"
       instance_types = var.node_instance_types
 
+      iam_role_permissions_boundary = local.boundary
+
       min_size     = 1
       max_size     = 3
       desired_size = var.node_desired_size
@@ -95,4 +105,26 @@ module "eks" {
       }
     }
   }
+}
+
+# --- Identité IAM d'une application (moindre privilège) ---
+# Le pod "api" du namespace "boutique" lit sa configuration dans SSM Parameter Store (gratuit),
+# avec un rôle qui ne peut rien faire d'autre.
+
+resource "aws_ssm_parameter" "message" {
+  name  = "/${var.name}/boutique/message"
+  type  = "SecureString"
+  value = "Configuration lue via EKS Pod Identity"
+}
+
+module "iam_api" {
+  source = "./modules/pod-iam"
+
+  cluster_name         = module.eks.cluster_name
+  namespace            = "boutique"
+  service_account      = "api"
+  account_id           = data.aws_caller_identity.current.account_id
+  region               = var.region
+  parametres_ssm       = "/${var.name}/boutique/"
+  permissions_boundary = local.boundary
 }

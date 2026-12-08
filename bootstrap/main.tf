@@ -167,12 +167,13 @@ resource "aws_iam_role_policy" "plan_state" {
   policy = data.aws_iam_policy_document.state_access.json
 }
 
-# Rôle "apply" : droits d'administration (le module EKS crée des rôles IAM),
-# limité à l'environnement GitHub "aws" et à des sessions d'une heure.
+# Rôle "apply" : droits larges (le module EKS crée des rôles IAM), mais plafonnés par une
+# permissions boundary (garde-fous-iam.tf), limité à l'environnement GitHub "aws" et à des sessions d'une heure.
 resource "aws_iam_role" "apply" {
   name                 = "gha-terraform-apply"
   assume_role_policy   = data.aws_iam_policy_document.trust_apply.json
   max_session_duration = 3600
+  permissions_boundary = aws_iam_policy.limites_ci.arn
 }
 
 resource "aws_iam_role_policy_attachment" "apply_admin" {

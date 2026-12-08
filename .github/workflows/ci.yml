@@ -25,6 +25,14 @@ jobs:
       - name: terraform validate
         run: terraform init -backend=false -input=false && terraform validate
         working-directory: ${{ matrix.dir }}
+      - name: Tests des garde-fous IAM (terraform test, sans compte AWS)
+        if: matrix.dir == 'bootstrap'
+        run: terraform test
+        working-directory: bootstrap
+      - name: Tests du rôle IAM des pods (terraform test, sans compte AWS)
+        if: matrix.dir == 'infra'
+        run: terraform init -backend=false -input=false && terraform test
+        working-directory: infra/modules/pod-iam
       - uses: terraform-linters/setup-tflint@v4
       - name: tflint
         run: tflint --init && tflint --recursive

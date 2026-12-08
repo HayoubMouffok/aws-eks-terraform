@@ -53,6 +53,10 @@ jobs:
           kubectl get nodes -o wide
           kubectl apply -f ../k8s/smoke-test.yaml
           kubectl -n smoke rollout status deploy/web --timeout=180s
+          # Pod Identity : le pod lit son paramètre SSM, rien d'autre
+          kubectl apply -f ../k8s/pod-identity-test.yaml
+          kubectl -n boutique wait --for=condition=complete job/verif-iam --timeout=180s
+          kubectl -n boutique logs job/verif-iam
           kubectl -n smoke run curl --rm -i --restart=Never --image=curlimages/curl:8.10.1 \
             --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":100,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"curl","image":"curlimages/curl:8.10.1","args":["-sf","http://web.smoke.svc"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' \
             > /dev/null

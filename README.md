@@ -27,6 +27,10 @@ Terraform ──> S3 (state versionné, chiffré KMS, verrou natif S3)
 ## Sécurité
 
 - **Pas de clé d'accès** : GitHub obtient des identifiants temporaires via OIDC.
+- **Pas d'escalade de privilèges** : le rôle de déploiement est plafonné par une *permissions boundary*. Il ne peut ni créer d'utilisateur ou de clé d'accès, ni modifier ses propres droits, ni créer un rôle sans la boundary des charges de travail (`bootstrap/garde-fous-iam.tf`).
+- **Boundary des charges de travail** : tous les rôles créés par Terraform (cluster, nœuds, pods) sont plafonnés : aucune gestion IAM, aucun accès au state Terraform ni à sa clé KMS.
+- **Moindre privilège pour les pods (EKS Pod Identity)** : le pod `api` du namespace `boutique` ne peut que lire ses propres paramètres SSM, et ne déchiffrer qu'à travers SSM (`infra/modules/pod-iam`). Après chaque déploiement, un Job vérifie qu'il lit son paramètre mais pas celui d'une autre application ni IAM.
+- **Politiques testées sans compte AWS** : `terraform test` avec un fournisseur simulé vérifie à chaque push l'absence de joker, les conditions de confiance et les garde-fous.
 - **Moindre privilège par étape** : le rôle `plan` est en lecture seule ; le rôle `apply` n'est utilisable que par les jobs de l'environnement GitHub `aws` (protégeable par une validation manuelle), sessions d'une heure.
 - **State protégé** : S3 versionné, chiffré par une clé KMS dédiée (rotation automatique), accès public bloqué, HTTPS obligatoire.
 - **Cluster** : authentification par access entries IAM (`authentication_mode = API`), journaux `audit` et `authenticator`, IMDSv2 obligatoire sur les nœuds (un pod ne peut pas récupérer les identifiants de l'instance).
@@ -58,4 +62,4 @@ Une session de test d'une heure coûte environ **0,15 $**. Garde-fous : budget a
 
 - **Pas de NAT Gateway** (~35 $/mois) : nœuds dans des sous-réseaux publics, sans aucun port ouvert depuis Internet. En production : nœuds en sous-réseaux privés + NAT ou endpoints VPC.
 - **API EKS publique** (protégée par IAM) pour que les runners GitHub puissent l'atteindre. En production : restreindre les plages d'IP ou utiliser des runners dans le VPC.
-- **Rôle `apply` administrateur** : le module EKS crée des rôles IAM ; une politique sur mesure serait plus stricte.
+- **Rôle `apply` aux droits larges** : le module EKS crée des rôles, des groupes de sécurité et des clés KMS ; ces droits sont plafonnés par une permissions boundary plutôt que réduits à une liste fermée, plus fragile à maintenir.

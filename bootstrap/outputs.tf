@@ -12,3 +12,8 @@ output "apply_role_arn" {
   description = "À copier dans la variable GitHub AWS_APPLY_ROLE_ARN"
   value       = aws_iam_role.apply.arn
 }
+
+output "boundary_charges_arn" {
+  description = "Permissions boundary appliquée par infra/ à tous les rôles qu'il crée"
+  value       = aws_iam_policy.limites_charges.arn
+}

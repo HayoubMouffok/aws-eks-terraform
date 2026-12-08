@@ -1,0 +1,50 @@
+# Vérifie EKS Pod Identity : le pod lit SON paramètre SSM, mais pas celui d'une autre application.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: boutique
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api
+  namespace: boutique
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: verif-iam
+  namespace: boutique
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: api
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aws
+          image: public.ecr.aws/aws-cli/aws-cli:2.22.0
+          env:
+            - name: HOME
+              value: /tmp
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              aws ssm get-parameter --with-decryption --name "/eks-lab/boutique/message" --query Parameter.Value --output text
+              if aws ssm get-parameter --name "/eks-lab/autre-app/secret" >/dev/null 2>&1; then
+                echo "ÉCHEC : accès à un paramètre d'une autre application"; exit 1
+              fi
+              if aws iam list-users >/dev/null 2>&1; then echo "ÉCHEC : accès IAM"; exit 1; fi
+              echo "OK : moindre privilège respecté"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
